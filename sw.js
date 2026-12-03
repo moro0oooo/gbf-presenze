@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gbf-presenze-v1';
+const CACHE_NAME = 'gbf-presenze-v2';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', (e) => {
