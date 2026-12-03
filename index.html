@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="GBF Presenze">
+  <meta name="theme-color" content="#1e40af">
+  <link rel="manifest" href="./manifest.json">
+  <title>GBF Costruzioni - Presenze</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 16px; background: #f3f4f6; color: #111827; }
+    .card { max-width: 440px; margin: 0 auto; background: #ffffff; border-radius: 16px; padding: 22px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+    .badge { display: inline-block; background: #dbeafe; color: #1e40af; font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.5px; }
+    h1 { font-size: 20px; margin: 10px 0 4px; }
+    .sub { font-size: 14px; color: #4b5563; margin-bottom: 14px; }
+
+    .scanner-box { text-align: center; padding: 10px 0; }
+    #qrReader { width: 100%; border-radius: 12px; overflow: hidden; margin-top: 12px; display: none; }
+    .btn-scan {
+      width: 100%; padding: 16px; font-size: 16px; font-weight: 700; border: none;
+      border-radius: 12px; background: #1e40af; color: #fff; cursor: pointer;
+    }
+    .btn-link {
+      background: none; border: none; color: #2563eb; font-size: 13px; font-weight: 600;
+      text-decoration: underline; cursor: pointer; padding: 0; margin-bottom: 12px; display: inline-block;
+    }
+
+    .gps-panel {
+      padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 13px; line-height: 1.4;
+      border: 1px solid #cbd5e1; background: #f8fafc;
+    }
+    .gps-panel.wait { background: #eff6ff; border-color: #93c5fd; color: #1e40af; }
+    .gps-panel.ready { background: #f0fdf4; border-color: #86efac; color: #166534; }
+    .gps-panel.warn { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+    .btn-gps {
+      margin-top: 8px; width: 100%; padding: 10px; font-size: 14px; font-weight: 700;
+      border: none; border-radius: 8px; background: #2563eb; color: #fff; cursor: pointer;
+    }
+
+    label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; margin-top: 14px; }
+    input[type="text"] {
+      width: 100%; padding: 13px; font-size: 16px; border: 2px solid #d1d5db; border-radius: 10px; background: #fff;
+    }
+    input[type="text"]:focus { outline: none; border-color: #2563eb; }
+
+    .check-box {
+      display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 14px;
+      background: #f8fafc; border: 2px solid #cbd5e1; border-radius: 10px; cursor: pointer;
+    }
+    .check-box input[type="checkbox"] { width: 22px; height: 22px; accent-color: #16a34a; cursor: pointer; flex-shrink: 0; }
+    .check-box span { font-size: 15px; font-weight: 600; color: #1e293b; }
+
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+    .btn-action { border: none; border-radius: 10px; padding: 16px 10px; font-size: 16px; font-weight: 700; color: #fff; cursor: pointer; }
+    .btn-action:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-in { background: #16a34a; }
+    .btn-out { background: #dc2626; }
+
+    .status { margin-top: 18px; padding: 14px; border-radius: 10px; font-size: 14px; line-height: 1.45; display: none; font-weight: 500; }
+    .status.info { display: block; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .status.ok { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .status.err { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">GBF Costruzioni</span>
+    <h1 id="titoloCantiere">Rilevamento Presenze</h1>
+    <div class="sub" id="indirizzoCantiere">Inquadra il QR Code esposto in cantiere</div>
+
+    <!-- Schermata 1: Scansione QR Code (quando si apre l'app dall'icona Home) -->
+    <div id="scannerContainer" class="scanner-box" style="display:none;">
+      <button type="button" id="btnAvviaScan" class="btn-scan" onclick="avviaScannerQr()">Inquadra QR Code Cantiere</button>
+      <div id="qrReader"></div>
+      <div id="scanStatus" class="status"></div>
+    </div>
+
+    <!-- Schermata 2: Modulo Timbratura vincolato al cantiere scansionato -->
+    <div id="formContainer" style="display:none;">
+      <button type="button" class="btn-link" onclick="tornaAScanner()">← Inquadra un altro cantiere</button>
+
+      <div id="gpsPanel" class="gps-panel wait">
+        <div id="gpsTesto">Richiesta attivazione posizione GPS in corso...</div>
+        <button type="button" class="btn-gps" onclick="richiediPosizione(true)">Attiva / Aggiorna Posizione GPS</button>
+      </div>
+
+      <label for="inputNome">Nome</label>
+      <input type="text" id="inputNome" placeholder="Scrivi il tuo nome" autocomplete="given-name">
+
+      <label for="inputCognome">Cognome</label>
+      <input type="text" id="inputCognome" placeholder="Scrivi il tuo cognome" autocomplete="family-name">
+
+      <label class="check-box" for="checkPresenza">
+        <input type="checkbox" id="checkPresenza">
+        <span>Confermo la mia presenza in questo cantiere</span>
+      </label>
+
+      <div class="btn-row">
+        <button id="btnEntrata" class="btn-action btn-in" onclick="invia('ENTRATA')">TIMBRA ENTRATA</button>
+        <button id="btnUscita" class="btn-action btn-out" onclick="invia('USCITA')">TIMBRA USCITA</button>
+      </div>
+
+      <div id="statusBox" class="status"></div>
+    </div>
+  </div>
+
+  <script>
+    // INCOLLA QUI SOTTO L'URL DELLA TUA WEB APP GOOGLE APPS SCRIPT (TERMINA CON /exec)
+    const API_URL = 'INCOLLA_QUI_IL_TUO_URL_APPS_SCRIPT';
+
+    let cantiereAttivo = null;
+    let ultimaPosizione = null;
+    let html5QrCode = null;
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    function getDeviceId() {
+      let salvato = null;
+      try { salvato = localStorage.getItem('gbf_device_id_pwa'); } catch (e) {}
+      if (salvato) return salvato;
+
+      const firma = [
+        navigator.userAgent || '',
+        navigator.platform || '',
+        screen.width + 'x' + screen.height,
+        window.devicePixelRatio || 1,
+        navigator.hardwareConcurrency || 0,
+        navigator.maxTouchPoints || 0,
+        navigator.language || '',
+        (Intl.DateTimeFormat().resolvedOptions().timeZone || '')
+      ].join('|');
+
+      let h1 = 0x811c9dc5;
+      let h2 = 0x01000193;
+      for (let i = 0; i < firma.length; i++) {
+        const ch = firma.charCodeAt(i);
+        h1 ^= ch;
+        h1 = Math.imul(h1, 0x01000193);
+        h2 ^= ch;
+        h2 = Math.imul(h2, 0x85ebca6b);
+      }
+      const idStabile = 'DEV-' + (h1 >>> 0).toString(36).toUpperCase() + '-' + (h2 >>> 0).toString(36).toUpperCase();
+      try { localStorage.setItem('gbf_device_id_pwa', idStabile); } catch (e) {}
+      return idStabile;
+    }
+
+    function estraiCodiceCantiere(testoQr) {
+      const pulito = String(testoQr || '').trim();
+      try {
+        const url = new URL(pulito);
+        const param = url.searchParams.get('cantiere');
+        if (param) return param.trim().toUpperCase();
+      } catch (e) {}
+      if (/^[A-Za-z0-9_-]{2,25}$/.test(pulito)) {
+        return pulito.toUpperCase();
+      }
+      return '';
+    }
+
+    async function caricaCantiere(codice) {
+      mostraStatoScan('info', 'Verifica cantiere in corso...');
+      try {
+        const res = await fetch(API_URL + '?cantiere=' + encodeURIComponent(codice), {
+          method: 'GET',
+          redirect: 'follow'
+        });
+        const data = await res.json();
+        if (data && data.ok && data.cantiere) {
+          cantiereAttivo = data.cantiere;
+          document.getElementById('scannerContainer').style.display = 'none';
+          document.getElementById('formContainer').style.display = 'block';
+          document.getElementById('titoloCantiere').textContent = cantiereAttivo.nome;
+          document.getElementById('indirizzoCantiere').textContent = cantiereAttivo.indirizzo;
+          richiediPosizione(true);
+        } else {
+          document.getElementById('scannerContainer').style.display = 'block';
+          mostraStatoScan('err', (data && data.messaggio) ? data.messaggio : 'QR Code cantiere non valido.');
+        }
+      } catch (err) {
+        document.getElementById('scannerContainer').style.display = 'block';
+        mostraStatoScan('err', 'Errore di rete nella verifica del cantiere. Controlla la connessione.');
+      }
+    }
+
+    function avviaScannerQr() {
+      const readerDiv = document.getElementById('qrReader');
+      const btn = document.getElementById('btnAvviaScan');
+      readerDiv.style.display = 'block';
+      btn.disabled = true;
+      mostraStatoScan('info', 'Inquadra il QR Code plastificato del cantiere...');
+
+      html5QrCode = new Html5Qrcode('qrReader');
+      html5QrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 230, height: 230 } },
+        async function(decodedText) {
+          const codice = estraiCodiceCantiere(decodedText);
+          if (!codice) {
+            mostraStatoScan('err', 'QR Code non riconosciuto come cantiere GBF.');
+            return;
+          }
+          await fermaScannerQr();
+          caricaCantiere(codice);
+        },
+        function() {}
+      ).catch(function() {
+        btn.disabled = false;
+        readerDiv.style.display = 'none';
+        mostraStatoScan('err', 'Permesso fotocamera negato o non disponibile. Consenti l\'uso della fotocamera nelle impostazioni.');
+      });
+    }
+
+    async function fermaScannerQr() {
+      if (html5QrCode) {
+        try { await html5QrCode.stop(); } catch (e) {}
+        html5QrCode = null;
+      }
+      document.getElementById('qrReader').style.display = 'none';
+      document.getElementById('btnAvviaScan').disabled = false;
+    }
+
+    function tornaAScanner() {
+      cantiereAttivo = null;
+      document.getElementById('formContainer').style.display = 'none';
+      document.getElementById('scannerContainer').style.display = 'block';
+      document.getElementById('titoloCantiere').textContent = 'Rilevamento Presenze';
+      document.getElementById('indirizzoCantiere').textContent = 'Inquadra il QR Code esposto in cantiere';
+      document.getElementById('statusBox').style.display = 'none';
+      document.getElementById('scanStatus').style.display = 'none';
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
+
+    function aggiornaBannerGps(stato, messaggio) {
+      const panel = document.getElementById('gpsPanel');
+      panel.className = 'gps-panel ' + stato;
+      document.getElementById('gpsTesto').innerHTML = messaggio;
+    }
+
+    function richiediPosizione(forzaNuova, callbackSuccesso) {
+      if (!navigator.geolocation) {
+        aggiornaBannerGps('warn', 'Questo dispositivo non supporta il GPS.');
+        return;
+      }
+
+      aggiornaBannerGps('wait', 'Rilevamento posizione GPS in corso... Premi <b>Consenti</b> se richiesto.');
+
+      const onSuccess = function(pos) {
+        ultimaPosizione = {
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          acc: Math.round(pos.coords.accuracy || 0),
+          ts: Date.now()
+        };
+        aggiornaBannerGps('ready', 'Posizione GPS attiva (precisione: ~' + ultimaPosizione.acc + ' m). Ora puoi timbrare.');
+        if (typeof callbackSuccesso === 'function') callbackSuccesso(ultimaPosizione);
+      };
+
+      const onFallbackError = function(err2) {
+        ultimaPosizione = null;
+        let msg = '<b>Posizione non rilevata:</b> ';
+        if (err2.code === 1) {
+          msg += 'permesso GPS negato. Attiva la Localizzazione per Safari/Chrome nelle impostazioni del telefono e premi il pulsante blu qui sotto.';
+        } else {
+          msg += 'attiva la Localizzazione (GPS) sul telefono, avvicinati all\'ingresso e premi il pulsante blu qui sotto.';
+        }
+        aggiornaBannerGps('warn', msg);
+        setBottoniAttivi(true);
+      };
+
+      navigator.geolocation.getCurrentPosition(
+        onSuccess,
+        function(err1) {
+          if (err1.code === 1) {
+            onFallbackError(err1);
+          } else {
+            navigator.geolocation.getCurrentPosition(
+              onSuccess,
+              onFallbackError,
+              { enableHighAccuracy: false, timeout: 15000, maximumAge: forzaNuova ? 0 : 30000 }
+            );
+          }
+        },
+        { enableHighAccuracy: true, timeout: 9000, maximumAge: forzaNuova ? 0 : 15000 }
+      );
+    }
+
+    function mostraStatoScan(tipo, testo) {
+      const box = document.getElementById('scanStatus');
+      box.className = 'status ' + tipo;
+      box.textContent = testo;
+    }
+
+    function mostraStato(tipo, testo) {
+      const box = document.getElementById('statusBox');
+      box.className = 'status ' + tipo;
+      box.textContent = testo;
+    }
+
+    function setBottoniAttivi(attivi) {
+      document.getElementById('btnEntrata').disabled = !attivi;
+      document.getElementById('btnUscita').disabled = !attivi;
+    }
+
+    function invia(azione) {
+      if (!cantiereAttivo) return;
+      const nome = document.getElementById('inputNome').value.trim();
+      const cognome = document.getElementById('inputCognome').value.trim();
+      const presenzaConfermata = document.getElementById('checkPresenza').checked;
+
+      if (!nome || !cognome) {
+        mostraStato('err', 'Scrivi sia il tuo Nome che il tuo Cognome.');
+        return;
+      }
+      if (!presenzaConfermata) {
+        mostraStato('err', 'Spunta la casella "Confermo la mia presenza in questo cantiere".');
+        return;
+      }
+
+      setBottoniAttivi(false);
+      mostraStato('info', 'Verifica posizione e invio presenza in corso...');
+
+      const eseguiInvio = async function(pos) {
+        try {
+          localStorage.setItem('gbf_nome', nome);
+          localStorage.setItem('gbf_cognome', cognome);
+        } catch (e) {}
+
+        const payload = {
+          codiceCantiere: cantiereAttivo.codice,
+          nome: nome,
+          cognome: cognome,
+          azione: azione,
+          presenzaConfermata: presenzaConfermata,
+          lat: pos.lat,
+          lon: pos.lon,
+          deviceId: getDeviceId()
+        };
+
+        try {
+          const res = await fetch(API_URL, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          setBottoniAttivi(true);
+          if (data && data.ok) {
+            mostraStato('ok', data.messaggio);
+            document.getElementById('checkPresenza').checked = false;
+          } else {
+            mostraStato('err', (data && data.messaggio) ? data.messaggio : 'Errore durante la registrazione.');
+          }
+        } catch (err) {
+          setBottoniAttivi(true);
+          mostraStato('err', 'Errore di connessione con il server: ' + err.message);
+        }
+      };
+
+      if (ultimaPosizione && (Date.now() - ultimaPosizione.ts) < 30000) {
+        eseguiInvio(ultimaPosizione);
+      } else {
+        richiediPosizione(true, eseguiInvio);
+      }
+    }
+
+    (function init() {
+      try {
+        const savedNome = localStorage.getItem('gbf_nome');
+        const savedCognome = localStorage.getItem('gbf_cognome');
+        if (savedNome) document.getElementById('inputNome').value = savedNome;
+        if (savedCognome) document.getElementById('inputCognome').value = savedCognome;
+      } catch (e) {}
+
+      const params = new URLSearchParams(window.location.search);
+      const codiceDaUrl = params.get('cantiere');
+      if (codiceDaUrl) {
+        caricaCantiere(codiceDaUrl.trim().toUpperCase());
+      } else {
+        document.getElementById('scannerContainer').style.display = 'block';
+      }
+    })();
+  </script>
+</body>
+</html>
