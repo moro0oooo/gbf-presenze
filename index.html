@@ -8,9 +8,14 @@
   <meta name="apple-mobile-web-app-title" content="GBF Presenze">
   <meta name="theme-color" content="#1e40af">
   <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/JPG" href="./logo.JPG">
+  <link rel="apple-touch-icon" href="./logo.JPG">
+
   <title>GBF Costruzioni - Presenze</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <style>
+  <style     .brand-header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+    .brand-logo { width: 42px; height: 42px; object-fit: contain; border-radius: 8px; }>
+    
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 16px; background: #f3f4f6; color: #111827; }
     .card { max-width: 440px; margin: 0 auto; background: #ffffff; border-radius: 16px; padding: 22px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
@@ -68,7 +73,11 @@
 </head>
 <body>
   <div class="card">
-    <span class="badge">GBF Costruzioni</span>
+        <div class="brand-header">
+      <img src="./logo.JPG" alt="Logo GBF" class="brand-logo" onerror="this.style.display='none'">
+      <span class="badge">GBF Costruzioni</span>
+    </div>
+
     <h1 id="titoloCantiere">Rilevamento Presenze</h1>
     <div class="sub" id="indirizzoCantiere">Inquadra il QR Code esposto in cantiere</div>
 
