@@ -72,14 +72,12 @@
     <h1 id="titoloCantiere">Rilevamento Presenze</h1>
     <div class="sub" id="indirizzoCantiere">Inquadra il QR Code esposto in cantiere</div>
 
-    <!-- Schermata 1: Scansione QR Code (quando si apre l'app dall'icona Home) -->
     <div id="scannerContainer" class="scanner-box" style="display:none;">
       <button type="button" id="btnAvviaScan" class="btn-scan" onclick="avviaScannerQr()">Inquadra QR Code Cantiere</button>
       <div id="qrReader"></div>
       <div id="scanStatus" class="status"></div>
     </div>
 
-    <!-- Schermata 2: Modulo Timbratura vincolato al cantiere scansionato -->
     <div id="formContainer" style="display:none;">
       <button type="button" class="btn-link" onclick="tornaAScanner()">← Inquadra un altro cantiere</button>
 
@@ -152,11 +150,10 @@
 
     function estraiCodiceCantiere(testoQr) {
       const pulito = String(testoQr || '').trim();
-      try {
-        const url = new URL(pulito);
-        const param = url.searchParams.get('cantiere');
-        if (param) return param.trim().toUpperCase();
-      } catch (e) {}
+      const matchParam = pulito.match(/(?:^|[?&])cantiere=([A-Za-z0-9_-]+)/i);
+      if (matchParam && matchParam[1]) {
+        return matchParam[1].trim().toUpperCase();
+      }
       if (/^[A-Za-z0-9_-]{2,25}$/.test(pulito)) {
         return pulito.toUpperCase();
       }
@@ -164,7 +161,7 @@
     }
 
     async function caricaCantiere(codice) {
-      mostraStatoScan('info', 'Verifica cantiere in corso...');
+      mostraStatoScan('info', 'Verifica cantiere ' + codice + ' in corso...');
       try {
         const res = await fetch(API_URL + '?cantiere=' + encodeURIComponent(codice), {
           method: 'GET',
@@ -202,7 +199,7 @@
         async function(decodedText) {
           const codice = estraiCodiceCantiere(decodedText);
           if (!codice) {
-            mostraStatoScan('err', 'QR Code non riconosciuto come cantiere GBF.');
+            mostraStatoScan('err', 'QR Code non riconosciuto come cantiere GBF (letto: ' + decodedText + ').');
             return;
           }
           await fermaScannerQr();
@@ -380,8 +377,8 @@
         if (savedCognome) document.getElementById('inputCognome').value = savedCognome;
       } catch (e) {}
 
-      const params = new URLSearchParams(window.location.search);
-      const codiceDaUrl = params.get('cantiere');
+      const matchUrl = window.location.search.match(/[?&]cantiere=([A-Za-z0-9_-]+)/i);
+      const codiceDaUrl = matchUrl ? matchUrl[1] : null;
       if (codiceDaUrl) {
         caricaCantiere(codiceDaUrl.trim().toUpperCase());
       } else {
